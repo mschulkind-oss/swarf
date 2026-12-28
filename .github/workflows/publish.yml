@@ -1,18 +1,56 @@
 name: Publish to PyPI
 
 on:
-  release:
-    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version approved by release-request.yml"
+        required: true
+        type: string
+      sha:
+        description: "Exact commit approved by release-request.yml"
+        required: true
+        type: string
 
-permissions:
-  contents: read
-  id-token: write
+permissions: {}
+
+concurrency:
+  group: release-pypi
+  cancel-in-progress: false
 
 jobs:
+  eligibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Verify tag, exact CI, and notes from trusted main
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_SHA: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/verify-release-tag.sh
+
   build-wheels:
+    needs: eligibility
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/v${{ inputs.version }}
+          persist-credentials: false
 
       - uses: actions/setup-go@v6
         with:
@@ -21,14 +59,16 @@ jobs:
       - uses: astral-sh/setup-uv@v7
 
       - name: Build wheels
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="$RELEASE_VERSION"
           uvx go-to-wheel . \
             --name swarf \
             --readme README.md \
             --description "Invisible, auto-syncing personal storage for any git repo" \
             --author "Matthew Schulkind" \
-            --license MIT \
+            --license Apache-2.0 \
             --url https://github.com/mschulkind-oss/swarf \
             --set-version-var github.com/mschulkind-oss/swarf/internal/version.Version \
             --version "$version"
@@ -43,7 +83,12 @@ jobs:
     needs: build-wheels
     runs-on: ubuntu-latest
     environment: pypi
+    permissions:
+      id-token: write
     steps:
+      - name: Refuse publication rerun
+        if: github.run_attempt != 1
+        run: exit 1
       - name: Download build artifacts
         uses: actions/download-artifact@v8
         with:
@@ -53,4 +98,4 @@ jobs:
       - uses: astral-sh/setup-uv@v7
 
       - name: Publish to PyPI
-        run: uv publish dist/* --check-url https://pypi.org/simple/
+        run: uv publish dist/* --trusted-publishing always --check-url https://pypi.org/simple/

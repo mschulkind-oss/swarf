@@ -13,8 +13,8 @@ import (
 	"github.com/mschulkind-oss/swarf/internal/config"
 	"github.com/mschulkind-oss/swarf/internal/console"
 	"github.com/mschulkind-oss/swarf/internal/daemon"
-	"github.com/mschulkind-oss/swarf/internal/doctor"
 	"github.com/mschulkind-oss/swarf/internal/docs"
+	"github.com/mschulkind-oss/swarf/internal/doctor"
 	"github.com/mschulkind-oss/swarf/internal/initialize"
 	"github.com/mschulkind-oss/swarf/internal/paths"
 	"github.com/mschulkind-oss/swarf/internal/pull"
@@ -630,7 +630,6 @@ func runDoctor() error {
 	}
 	return nil
 }
-
 
 func readPID() (int, bool) {
 	data, err := os.ReadFile(paths.PIDFile)

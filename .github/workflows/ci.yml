@@ -6,6 +6,19 @@ on:
   pull_request:
     branches: [main]
 
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Full commit SHA on main to verify"
+        required: true
+        type: string
+
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('CI release {0}', inputs.sha) || format('CI ({0})', github.ref_name) }}
+
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && format('CI-release-{0}', inputs.sha) || format('{0}-{1}', github.workflow, github.ref) }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
 permissions:
   contents: read
 
@@ -13,19 +26,74 @@ jobs:
   secrets-scan:
     runs-on: ubuntu-latest
     steps:
+      - name: Validate release SHA
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          printf '%s\n' "$SHA" | grep -Eq '^[0-9a-f]{40}$'
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.sha || github.sha }}
       - uses: trufflesecurity/trufflehog@main
         with:
           extra_args: --only-verified
 
   check:
+    name: Linux (check-ci)
     runs-on: ubuntu-latest
     steps:
+      - name: Validate release SHA
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          printf '%s\n' "$SHA" | grep -Eq '^[0-9a-f]{40}$'
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.sha || github.sha }}
+          fetch-depth: 0
+      - name: Verify release ancestry
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          git fetch --quiet --no-tags origin main
+          git merge-base --is-ancestor "$SHA" FETCH_HEAD
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - run: go vet ./...
-      - run: go test ./... -count=1
+      - uses: extractions/setup-just@v2
+      - run: go install honnef.co/go/tools/cmd/staticcheck@latest
+      - run: just check-ci
+
+  macos:
+    name: macOS (build & test)
+    runs-on: macos-latest
+    steps:
+      - name: Validate release SHA
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          printf '%s\n' "$SHA" | grep -Eq '^[0-9a-f]{40}$'
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.sha || github.sha }}
+          fetch-depth: 0
+      - name: Verify release ancestry
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          git fetch --quiet --no-tags origin main
+          git merge-base --is-ancestor "$SHA" FETCH_HEAD
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go build ./...
+      - run: go test -race -count=1 ./...

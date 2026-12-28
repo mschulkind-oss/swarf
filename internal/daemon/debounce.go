@@ -77,5 +77,5 @@ func (d *Debouncer) Drain() {
 	// Acquiring and immediately releasing the running lock blocks only while
 	// a callback is mid-flight, then returns once it has finished.
 	d.running.Lock()
-	d.running.Unlock() //nolint:staticcheck // intentional wait-for-idle
+	defer d.running.Unlock()
 }

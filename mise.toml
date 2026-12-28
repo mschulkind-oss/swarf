@@ -1,6 +1,7 @@
 [tools]
-go = "latest"
+go = "1.26.1"
 just = "latest"
 python = "3.13"
 rclone = "latest"
 uv = "latest"
+"go:honnef.co/go/tools/cmd/staticcheck" = "latest"

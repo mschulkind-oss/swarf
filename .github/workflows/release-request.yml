@@ -1,0 +1,108 @@
+name: Release request
+run-name: Release request v${{ inputs.version }} @ ${{ inputs.sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version from CHANGELOG.md (without v)"
+        required: true
+        type: string
+      sha:
+        description: "Exact full commit SHA to release"
+        required: true
+        type: string
+
+permissions: {}
+concurrency:
+  group: release-request-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  eligibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Prove exact-commit CI before target preparation
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_SHA: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sh scripts/check-release-inputs.sh
+          refs=$(git ls-remote origin "refs/tags/v${RELEASE_VERSION}" "refs/tags/v${RELEASE_VERSION}^{}")
+          test -z "$refs" || { echo 'Tag already exists; inspect partial state without rerunning.' >&2; exit 1; }
+          go run ./tools/release-gate --repo "$GITHUB_REPOSITORY" --sha "$RELEASE_SHA" --timeout 60m --dispatch-on-missing
+
+  prepare-target:
+    needs: eligibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Validate target notes and build without publication credentials
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          test "$(sh scripts/release-version.sh)" = "$RELEASE_VERSION"
+          sh scripts/changelog-section.sh "$RELEASE_VERSION" >/dev/null
+          go build -trimpath -o "$RUNNER_TEMP/swarf" .
+
+  tag-and-release:
+    needs: [eligibility, prepare-target]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: release-tag
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Refuse rerun before mutation
+        if: github.run_attempt != 1
+        run: exit 1
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Recheck proof, create immutable annotated tag, dispatch publication
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_SHA: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sh scripts/check-release-inputs.sh
+          go run ./tools/release-gate --repo "$GITHUB_REPOSITORY" --sha "$RELEASE_SHA" --timeout 15m
+          refs=$(git ls-remote origin "refs/tags/v${RELEASE_VERSION}" "refs/tags/v${RELEASE_VERSION}^{}")
+          test -z "$refs" || { echo 'Tag already reserved; inspect state read-only.' >&2; exit 1; }
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git tag -a "v${RELEASE_VERSION}" -m "swarf ${RELEASE_VERSION}" "$RELEASE_SHA"
+          git push origin "refs/tags/v${RELEASE_VERSION}"
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main -f "version=$RELEASE_VERSION" -f "sha=$RELEASE_SHA"

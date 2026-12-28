@@ -143,7 +143,15 @@ func TestE2EInitAlreadyInitialized(t *testing.T) {
 
 func TestE2EInitNotGitRepo(t *testing.T) {
 	e := setup(t)
-	e.repo = t.TempDir() // not a git repo
+	// Put the non-repository under an actual Git parent so ancestor discovery
+	// cannot depend on where TMPDIR happens to live.
+	parent := t.TempDir()
+	run(t, parent, "git", "init")
+	e.repo = filepath.Join(parent, "not-a-repo")
+	if err := os.Mkdir(e.repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(e.repo))
 	out, err := e.swarf("init")
 	if err == nil {
 		t.Fatal("expected error for non-git directory")
@@ -215,7 +223,6 @@ func TestE2EStatus(t *testing.T) {
 	}
 }
 
-
 func TestE2EDocs(t *testing.T) {
 	e := setup(t)
 	// List topics
@@ -235,7 +242,7 @@ func TestE2EDocs(t *testing.T) {
 		t.Fatalf("architecture doc missing content: %s", out)
 	}
 	// Unknown topic
-	out, err = e.swarf("docs", "nonexistent")
+	_, err = e.swarf("docs", "nonexistent")
 	if err == nil {
 		t.Fatal("expected error for unknown topic")
 	}

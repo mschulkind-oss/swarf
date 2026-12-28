@@ -1,3 +1,5 @@
+export TMPDIR := justfile_directory() / ".scratch"
+
 default:
     @just --list
 
@@ -6,42 +8,80 @@ GIT_COMMIT := `git rev-parse --short HEAD 2>/dev/null || echo unknown`
 DIRTY := `test -z "$(git status --porcelain 2>/dev/null)" && echo false || echo true`
 LDFLAGS := "-X github.com/mschulkind-oss/swarf/internal/version.Version=" + VERSION + " -X github.com/mschulkind-oss/swarf/internal/version.GitCommit=" + GIT_COMMIT + " -X github.com/mschulkind-oss/swarf/internal/version.Dirty=" + DIRTY
 
-check: lint test
+check: format lint test
 
-lint:
+check-ci: lint-ci test
+
+format: _scratch
+    go fmt ./...
+
+lint-ci: lint
+    test -z "$(gofmt -l $(git ls-files '*.go'))"
+
+setup: _scratch
+    go mod download
+
+done: check-ci
+    git status --short
+
+lint: _scratch
     go vet ./...
+    staticcheck ./...
+    TMPDIR="$PWD/.scratch" sh scripts/test-changelog-section.sh
+    TMPDIR="$PWD/.scratch" python3 -m unittest discover -s scripts -p 'test_*.py'
 
 # The integration tests build the swarf binary at run time, and Go's test
 # cache cannot see that binary's sources, so a cached pass there could be
 # stale. They always run uncached; everything else keeps the cache.
-test *ARGS:
-    go test $(go list ./... | grep -v /test/integration) {{ ARGS }}
-    go test -count=1 ./test/integration/... {{ ARGS }}
+test *ARGS: _scratch
+    go test -race $(go list ./... | grep -v /test/integration) {{ ARGS }}
+    go test -race -count=1 ./test/integration/... {{ ARGS }}
 
-test-fast *ARGS:
+test-fast *ARGS: _scratch
     go test ./... -count=1 -short {{ ARGS }}
 
-build:
+build: _scratch
     @mkdir -p dist
     go build -ldflags '{{ LDFLAGS }}' -o dist/swarf .
 
-install: build
-    rm -f ~/.local/bin/swarf
-    cp dist/swarf ~/.local/bin/swarf
+# Installation changes the host's active binary and service, never the jail.
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -n "${YOLO_VERSION:-}" ]; then
+        echo "just install is host-only; use just build in the jail." >&2
+        exit 1
+    fi
+    timeout 3 git fetch --tags --quiet origin 2>/dev/null || true
+    just build
+    mkdir -p "$HOME/.local/bin"
+    rm -f "$HOME/.local/bin/swarf"
+    cp dist/swarf "$HOME/.local/bin/swarf"
 
-# Build, install, and restart the daemon. Re-runs 'swarf daemon install' so
-# the systemd unit's ExecStart always matches the binary we just placed —
-# otherwise a reinstall from a different source (brew, go install, etc.)
-# leaves the unit pointing at a path that no longer exists and systemd
-# fails with status=203/EXEC on every restart.
-deploy: build install
+deploy: install
     ~/.local/bin/swarf daemon install
     @echo "swarf deployed. Verify: swarf --version"
+
+coverage: _scratch
+    go test -race -count=1 -coverprofile=coverage.out ./...
+    go tool cover -func=coverage.out
+
+fuzz time="5s": _scratch
+    go test ./tools/release-gate -run '^$' -fuzz FuzzRunCLIInvalidSHA -fuzztime {{quote(time)}} -parallel 2
+
+# Opt-in mutation testing; this may download the external runner.
+mutate package="./tools/release-gate": _scratch
+    go run github.com/zimmski/go-mutesting/cmd/go-mutesting@latest {{quote(package)}}
+
+last-release:
+    @git describe --tags --abbrev=0
+
+release *args:
+    sh scripts/request-release.sh {{quote(args)}}
 
 # Clean build artifacts
 clean:
     rm -rf dist
-    go clean -cache
 
 # Restart the systemd user service
 restart-service:
@@ -54,3 +94,6 @@ status-service:
 # Follow daemon logs via journald
 logs:
     journalctl --user -u swarf -f
+
+_scratch:
+    @mkdir -p .scratch

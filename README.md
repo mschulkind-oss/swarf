@@ -369,7 +369,7 @@ correctly regardless of mount path.
 
 - **[Configuration Guide](docs/CONFIGURATION.md)** — all config options,
   file locations, environment variables, and examples
-- **[Roadmap](docs/ROADMAP.md)** — planned features and distribution channels
+- **[Roadmap](docs/roadmap.md)** — planned features and distribution channels
 - **[Sync Scenarios](docs/SYNC_SCENARIOS.md)** — what happens to your
   files in each multi-machine sync situation, and which test covers it
 - **Built-in docs:** `swarf docs` lists all topics (`quickstart`,
@@ -379,3 +379,9 @@ correctly regardless of mount path.
 ## License
 
 Apache 2.0
+
+## Development
+
+See [contributing](CONTRIBUTING.md) for tool setup and quality gates, the
+[charter](docs/charter.md) for boundaries, and the [roadmap](docs/roadmap.md)
+for planned work. Release notes live in [CHANGELOG.md](CHANGELOG.md).

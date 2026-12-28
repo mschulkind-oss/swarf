@@ -6,5 +6,9 @@ coverage.out
 dist/
 
 
-# YOLO Jail workspace state
-.yolo/
+# Contributor machine-specific configuration
+yolo-jail.local.toml
+
+# Local QA scratch
+.scratch/
+__pycache__/

@@ -1,44 +1,97 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version approved by release-request.yml"
+        required: true
+        type: string
+      sha:
+        description: "Exact commit approved by release-request.yml"
+        required: true
+        type: string
 
-permissions:
-  contents: write
+permissions: {}
+
+concurrency:
+  group: release-publish
+  cancel-in-progress: false
 
 jobs:
-  goreleaser:
+  eligibility:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Verify tag, exact CI, and notes from trusted main
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_SHA: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/verify-release-tag.sh
+
+  goreleaser:
+    needs: eligibility
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse publication rerun
+        if: github.run_attempt != 1
+        run: exit 1
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          ref: refs/tags/v${{ inputs.version }}
 
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
 
+      - name: Render tag-pinned release notes
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          base="https://github.com/$GITHUB_REPOSITORY/blob/v$RELEASE_VERSION"
+          sh scripts/changelog-section.sh --link-base "$base" --unwrap "$RELEASE_VERSION" > "$RUNNER_TEMP/release-notes.md"
+
       - uses: goreleaser/goreleaser-action@v7
         with:
           version: "~> v2"
-          args: release --clean
+          args: release --clean --release-notes ${{ runner.temp }}/release-notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   update-homebrew:
     runs-on: ubuntu-latest
     needs: goreleaser
+    permissions:
+      contents: read
     steps:
+      - name: Refuse publication rerun
+        if: github.run_attempt != 1
+        run: exit 1
       - name: Update Homebrew formula
         env:
+          RELEASE_VERSION: ${{ inputs.version }}
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
-          TAG="${GITHUB_REF#refs/tags/}"
+          set -euo pipefail
+          TAG="v${RELEASE_VERSION}"
           VERSION="${TAG#v}"
           TARBALL="https://github.com/mschulkind-oss/swarf/archive/refs/tags/${TAG}.tar.gz"
-          SHA256=$(curl -sL "$TARBALL" | sha256sum | cut -d' ' -f1)
+          SHA256=$(curl --fail --silent --show-error --location "$TARBALL" | sha256sum | cut -d' ' -f1)
 
           cat > swarf.rb <<FORMULA
           class Swarf < Formula
@@ -78,3 +131,18 @@ jobs:
           git add Formula/swarf.rb
           git commit -m "swarf ${VERSION}"
           git push
+
+  dispatch-publish:
+    needs: [goreleaser, update-homebrew]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch PyPI after release artifacts and formula
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_SHA: ${{ inputs.sha }}
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref main -f "version=$RELEASE_VERSION" -f "sha=$RELEASE_SHA"

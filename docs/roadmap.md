@@ -1,5 +1,26 @@
 # Swarf Roadmap
 
+## Current sequencing
+
+1. Finish repository hygiene and the exact-commit release boundary before the
+   next release. See the [audit and plan](plans/repository-readiness.md).
+2. Keep multi-machine behavior safe on both transports. Both already support
+   cross-machine sync; adding that capability is not future work.
+3. Improve large-file handling in finite steps. Stream and atomically replace
+   mirror copies, with binary preservation and failed-copy tests. This improves
+   the mirror only: pull still buffers whole blobs, every transport retains
+   content in Git history, and `store_dir` does not relocate peer caches.
+4. Before promising large-file support, obtain owner decisions on target sizes,
+   acceptable memory/disk use, and retention. A separate blob store or Git LFS
+   would require a storage design and migration, not a transport switch.
+
+Large-file acceptance for the mirror step: preserve binary bytes, mode and
+modification time; retain the previous destination if copying fails; add
+uncached two-machine binary regression coverage. Remaining work: bounded-memory
+pull/merge, history-growth policy, peer-cache placement, and provider limits.
+The historical exploration below is retained, including unresolved questions.
+
+
 ## Distribution & Installation
 
 Swarf is a Go binary but currently distributed via PyPI. This creates friction:
