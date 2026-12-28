@@ -100,8 +100,9 @@ An independent portfolio audit confirmed the core repository hygiene checks
 pass and measured release readiness at 7/9. The remaining two release checks
 require an owner-approved dated changelog entry and successful version selection
 from it. No version, release date, or historical notes were invented to make
-those checks pass. The Go test translation followed that audit; its stack-check
-result awaits confirmation.
+those checks pass. A subsequent independent audit against the Go test
+translation confirmed the stack check passes. Hosted CI timing and the host-side
+requirements below remain outstanding.
 
 Live legacy jail migration, maintainer access and metadata, branch protection,
 portfolio license-list inclusion, tap-token access, PyPI trusted publishing,
