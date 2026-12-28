@@ -2376,3 +2376,60 @@ func TestMultiMachineGit_LegacyBranchIsRemoteHEAD(t *testing.T) {
 		t.Errorf("the remote should hold only the machine branch and the tombstone:\n%s", got)
 	}
 }
+
+// Binary conflicts must preserve both versions byte-for-byte on either transport.
+func TestMultiMachine_BinaryConflictRoundTrip(t *testing.T) {
+	for _, backend := range []string{"rclone", "git"} {
+		t.Run(backend, func(t *testing.T) {
+			var a, b *machine
+			if backend == "git" {
+				remote := newBareRemote(t)
+				a = newGitMachine(t, "a", remote)
+				a.init()
+				b = newGitMachineWithSlug(t, "b", remote, a.slug())
+			} else {
+				remote := t.TempDir()
+				if err := os.MkdirAll(filepath.Join(remote, "store"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				a = newMachine(t, "a", remote)
+				a.init()
+				b = newMachineWithSlug(t, "b", remote, a.slug())
+			}
+			const name = "attachment.bin"
+			seed := strings.Repeat("\x00\xff\x80\x01", 64*1024)
+			a.write(name, seed)
+			a.push()
+			b.pull()
+			b.init()
+			if got := b.read(name); got != seed {
+				t.Fatal("initial binary round-trip changed bytes")
+			}
+			aBytes, bBytes := seed+"\x00A", seed+"\xffB\x80"
+			a.write(name, aBytes)
+			a.push()
+			b.write(name, bBytes)
+			b.push()
+			check := func(m *machine, canonical, peer string) string {
+				t.Helper()
+				if m.read(name) != canonical {
+					t.Fatalf("%s: canonical binary changed", m.id)
+				}
+				sidecars := findSidecars(t, m.project, name)
+				if len(sidecars) != 1 {
+					t.Fatalf("%s: want one binary conflict, got %v", m.id, sidecars)
+				}
+				if got := m.read(sidecars[0]); got != peer {
+					t.Fatalf("%s: conflict binary changed bytes", m.id)
+				}
+				return sidecars[0]
+			}
+			a.pull()
+			first := check(a, aBytes, bBytes)
+			a.pull()
+			if next := check(a, aBytes, bBytes); next != first {
+				t.Fatalf("repeated pull replaced the conflict: %s -> %s", first, next)
+			}
+		})
+	}
+}

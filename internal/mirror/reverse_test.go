@@ -2,6 +2,7 @@ package mirror
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -169,9 +170,9 @@ func TestTrackedReverseKeepsSymlinkToDirectory(t *testing.T) {
 // rest of the test, standing in for a file the copy pass cannot read.
 func failReads(t *testing.T, names ...string) {
 	t.Helper()
-	orig := readFile
-	t.Cleanup(func() { readFile = orig })
-	readFile = func(p string) ([]byte, error) {
+	orig := openCopySource
+	t.Cleanup(func() { openCopySource = orig })
+	openCopySource = func(p string) (io.ReadCloser, error) {
 		for _, n := range names {
 			if filepath.Base(p) == n {
 				return nil, fmt.Errorf("read %s: injected failure", p)

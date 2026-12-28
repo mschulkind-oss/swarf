@@ -12,7 +12,9 @@
 package mirror
 
 import (
+	"crypto/rand"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -79,25 +81,7 @@ func Dir(src, dst string, skip Skip) error {
 			return nil
 		}
 
-		// Skip when size + mtime match — cheap short-circuit that keeps
-		// repeated calls idempotent.
-		if upToDate(srcInfo, target) {
-			return nil
-		}
-
-		data, err := readFile(path)
-		if err != nil {
-			slog.Warn("mirror: read failed", "path", path, "err", err)
-			lastErr = err
-			return nil
-		}
-		if err := mkdirAllRepair(filepath.Dir(target)); err != nil {
-			slog.Warn("mirror: mkdir for file failed", "path", target, "err", err)
-			lastErr = err
-			return nil
-		}
-		if err := os.WriteFile(target, data, srcInfo.Mode()); err != nil {
-			slog.Warn("mirror: write failed", "path", target, "err", err)
+		if err := copyFile(path, target, srcInfo); err != nil {
 			lastErr = err
 		}
 		return nil
@@ -789,22 +773,7 @@ func CopyOnly(src, dst string, skip Skip) error {
 			slog.Debug("mirror: skipping unreadable entry", "path", path, "err", err)
 			return nil
 		}
-		if upToDate(srcInfo, target) {
-			return nil
-		}
-		data, err := readFile(path)
-		if err != nil {
-			slog.Warn("mirror: read failed", "path", path, "err", err)
-			lastErr = err
-			return nil
-		}
-		if err := mkdirAllRepair(filepath.Dir(target)); err != nil {
-			slog.Warn("mirror: mkdir for file failed", "path", target, "err", err)
-			lastErr = err
-			return nil
-		}
-		if err := os.WriteFile(target, data, srcInfo.Mode()); err != nil {
-			slog.Warn("mirror: write failed", "path", target, "err", err)
+		if err := copyFile(path, target, srcInfo); err != nil {
 			lastErr = err
 		}
 		return nil
@@ -872,24 +841,113 @@ func copyFile(path, target string, srcInfo os.FileInfo) error {
 	if upToDate(srcInfo, target) {
 		return nil
 	}
-	data, err := readFile(path)
-	if err != nil {
-		slog.Warn("mirror: read failed", "path", path, "err", err)
-		return err
-	}
-	if err := mkdirAllRepair(filepath.Dir(target)); err != nil {
-		slog.Warn("mirror: mkdir for file failed", "path", target, "err", err)
-		return err
-	}
-	if err := os.WriteFile(target, data, srcInfo.Mode()); err != nil {
-		slog.Warn("mirror: write failed", "path", target, "err", err)
+	if err := copyFileAtomic(path, target, srcInfo.Mode()); err != nil {
+		slog.Warn("mirror: copy failed", "path", path, "target", target, "err", err)
 		return err
 	}
 	return nil
 }
 
-// readFile reads a source file for a copy pass. A variable so tests can
-// make a read fail.
+// copyFileAtomic follows destination symlinks just as WriteFile does, but
+// replaces the resolved file only after the streamed copy and both closes
+// succeed. The temporary file lives beside that file so rename is atomic.
+func copyFileAtomic(path, target string, mode fs.FileMode) error {
+	src, err := openCopySource(path)
+	if err != nil {
+		return err
+	}
+	sourceClosed := false
+	defer func() {
+		if !sourceClosed {
+			_ = src.Close()
+		}
+	}()
+	if err := mkdirAllRepair(filepath.Dir(target)); err != nil {
+		return err
+	}
+	for links := 0; ; links++ {
+		info, err := os.Lstat(target)
+		if os.IsNotExist(err) {
+			break
+		}
+		if err != nil {
+			return err
+		}
+		if info.Mode()&os.ModeSymlink == 0 {
+			break
+		}
+		if links >= 40 {
+			return fmt.Errorf("too many destination symlinks: %s", target)
+		}
+		link, err := os.Readlink(target)
+		if err != nil {
+			return err
+		}
+		if filepath.IsAbs(link) {
+			target = link
+		} else {
+			target = filepath.Join(filepath.Dir(target), link)
+		}
+	}
+	// WriteFile preserves an existing file's permissions; only new files
+	// use the source mode (filtered by the process umask).
+	existing, err := os.Stat(target)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	tmp, err := createCopyTemp(filepath.Dir(target), mode)
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	tempClosed := false
+	defer func() {
+		if !tempClosed {
+			_ = tmp.Close()
+		}
+	}()
+	if existing != nil {
+		if err := tmp.Chmod(existing.Mode()); err != nil {
+			return err
+		}
+	}
+	if _, err := io.Copy(tmp, src); err != nil {
+		return err
+	}
+	err = src.Close()
+	sourceClosed = true
+	if err != nil {
+		return err
+	}
+	err = tmp.Close()
+	tempClosed = true
+	if err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), target)
+}
+
+type copyTemp interface {
+	io.WriteCloser
+	Name() string
+	Chmod(fs.FileMode) error
+}
+
+// These hooks let tests fail reads, writes, and closes after partial progress.
+var openCopySource = func(path string) (io.ReadCloser, error) { return os.Open(path) }
+var createCopyTemp = func(dir string, mode fs.FileMode) (copyTemp, error) {
+	for attempts := 0; attempts < 10; attempts++ {
+		name := filepath.Join(dir, ".swarf-copy-"+rand.Text())
+		f, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+		if os.IsExist(err) {
+			continue
+		}
+		return f, err
+	}
+	return nil, fmt.Errorf("could not create mirror temporary file in %s", dir)
+}
+
+// readFile reads manifests, which are small and parsed as a whole.
 var readFile = os.ReadFile
 
 // statResolvable returns os.Stat(path), but treats broken symlinks (the
