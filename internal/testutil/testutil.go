@@ -9,6 +9,26 @@ import (
 	"github.com/mschulkind-oss/swarf/internal/paths"
 )
 
+// IsolateGitDiscovery prevents Git from discovering repositories above dir.
+// A repository created in dir itself remains discoverable.
+func IsolateGitDiscovery(t *testing.T, dir string) {
+	t.Helper()
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(resolved))
+}
+
+// IsolateSwarfDiscovery gives ancestor discovery a test-only directory name.
+// Tests using this helper must not run in parallel because it changes a global.
+func IsolateSwarfDiscovery(t *testing.T) {
+	t.Helper()
+	old := paths.SwarfDirName
+	paths.SwarfDirName = ".swarf-test-" + filepath.Base(filepath.Dir(t.TempDir()))
+	t.Cleanup(func() { paths.SwarfDirName = old })
+}
+
 // GitRepo creates a temporary git repo, sets up isolated swarf paths, and
 // chdirs into it. Returns the repo path. Cleanup is automatic.
 func GitRepo(t *testing.T) string {

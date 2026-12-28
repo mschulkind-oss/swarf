@@ -1,53 +1,98 @@
 # Repository readiness QA
 
-Local verification uses the existing shared Go caches and workspace `.scratch/`
-for scratch. No tag, release, external ticket write, push, or hook bypass was
-performed. Existing checkout/setup-go action versions were preserved.
+Verified locally on December 28, 2026. Shared Go caches were preserved; scratch
+stayed inside the checkout. No tag, release, push, or PR merge was performed.
 
-## Passed
+## Final integrated gate
 
-- `just format`, `go mod tidy` (no module changes), `just lint-ci`: vet,
-  staticcheck, tracked Go formatting, 78 changelog extraction cases, and 14
-  offline release-script/workflow/briefing-size tests.
-- `go test -race ./tools/release-gate`: exact-SHA proof, pagination, API failures,
-  job/run identity, cancellation, bounded dispatch, and invalid CLI input.
-- `just fuzz 1s`: more than 11,000 CLI-input executions; the recipe now explicitly
-  caps fuzz workers at two. This is a smoke run, not exhaustive fuzz evidence.
-- `just build` and Actionlint 1.7.12 across all workflow YAML (shellcheck
-  integration disabled; the shell scripts are exercised by their offline tests).
-- `yolo check --no-build`: contributor TOML parsed and merged semantically;
-  44 checks passed, 20 host/ambient warnings, 8 skipped. No image build or host
-  service approval was performed; shared caches were not pruned.
-- Race-enabled package tests outside integration passed except the ambient
-  Git URL rewrite case noted below. Re-running `internal/gitexec` with
-  `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1` passed.
-- Targeted integration tests `TestE2EInitNotGitRepo` and `TestE2EDocs` passed with
-  isolated fixture Git configuration and workspace scratch. The non-Git case
-  failed before its ceiling fix when placed under an actual Git parent, then
-  passed with `GIT_CEILING_DIRECTORIES` set to that parent. This makes the test
-  independent of the checkout/TMPDIR ancestry. Debouncer Drain blocking and
-  never-starts-callback regression tests passed under the race detector.
+The combined implementation passed the contributor gate:
 
-## Failures, omissions, and handoff
+```sh
+GOTMPDIR="$PWD/.scratch" just format
+GOTMPDIR="$PWD/.scratch" just done
+```
 
-The first staticcheck run found an intentional empty synchronization section,
-an unused daemon helper, and an unused integration-test assignment. The
-supervisor approved a behavior-preserving deferred unlock, removal of the
-unreferenced helper, and assignment cleanup; the final lint run passed.
+The gate ran vet, staticcheck, tracked Go formatting checks, 78 changelog
+extraction cases, 14 offline release/workflow tests, and race-enabled Go tests.
+Integration tests ran uncached and passed in 161.806 seconds. Unit-test caching
+remained enabled. The status output listed the pending verification repairs;
+those changes were committed after the gate. No broad Git-config overrides were
+needed for this successful run.
 
-The ambient package test `internal/gitexec.TestRemoteURL` failed because the jail
-rewrites HTTPS Git URLs to its broker scheme. Its isolated-config rerun passed;
-production configuration was not changed. Git config isolation applied only to
-tests, never commits or hooks.
+Additional checks passed:
 
-The parent is running the integrated full gate after combining the separately
-owned mirror/symlink changes. This worker did not repeat the full integration
-suite on its older snapshot, per supervisor direction. `just check`/`just done`
-end-to-end acceptance is pending that integrated run. No hosted macOS/Actions,
-PyPI, Homebrew update, release dispatch, coverage, or mutation run was performed.
-No hosted CI speed baseline is claimed.
+- Build and Actionlint 1.7.12 across all workflows. Shellcheck integration was
+  disabled; offline fixtures exercised the release scripts.
+- Release-helper race tests and five Goldfish level-1 CLI checks, including
+  help on stdout, examples, unknown-input refusal, and no help side effects.
+- A release-helper fuzz smoke run exceeded 11,000 executions. The recipe now
+  caps workers at two; this is not exhaustive fuzz evidence.
+- Vantage 0.14.0 document checks and planning-index generation. The large-file
+  workload question is saved in the [charter](../charter.md#OQ-S1) and routed by
+  the [roadmap](../roadmap.md).
+- Contributor TOML validation: 44 checks passed, 20 host/ambient warnings,
+  and 8 skipped. No image build or host-service approval was performed.
 
-Host audit follow-up: live legacy jail config migration, maintainer access and
-metadata, branch protection, portfolio license-list inclusion, tap token grant,
-PyPI trusted publisher, and an independent history/secret audit remain
-unverified. Owner size/retention decisions remain open in the charter/roadmap.
+## Mirror safety and remaining large-file limits
+
+Forward and reverse mirror copies now stream contents into a temporary file
+beside the resolved destination. Replacement occurs after copying and closing
+both files successfully. Read, write, close, or rename failures retain the old
+destination and clean up the temporary file. Existing copy-permission behavior
+is retained; this does not promise source modification-time preservation or
+power-loss durability.
+
+Regression tests cover binary and larger files, partial-copy failures,
+destination symlinks, symlink cycles, dangling destinations, and symlink targets
+that combine another symlink with a parent-directory reference. Two-machine
+binary-conflict tests cover both transports. The mirror race suite passed.
+
+Independent review found a serious initial symlink-resolution defect that
+could replace an unrelated file. Its exact reproduction failed before repair,
+passed afterward, and passed focused independent re-review. Release safeguards
+also passed independent review with no blocking findings.
+
+This improves the mirror stage only. Pull still buffers whole files; both
+transports keep contents in Git history; moving the store does not relocate
+peer caches. There is no new end-to-end large-file size guarantee.
+
+## Test-helper timing
+
+Replacing three external basename calls with shell filename expansion removed
+process launches from repeated fake-rclone directory walks. Direct helper
+regressions preserve hidden names, names with spaces, nested binary data, and
+file-versus-directory conflict failures.
+
+A single paired local stable-sync test measured 19.37 seconds before and
+8.40 seconds afterward. Host load varied substantially in other runs. These
+measurements do not establish a GitHub CI median or an external audit pass.
+
+## Failures found and repaired
+
+- Staticcheck exposed an intentional synchronization section, an unused daemon
+  helper, and an unused test assignment. A deferred unlock retained shutdown
+  waiting; the unused code was removed. Drain regression tests passed with race
+  detection.
+- The first integrated gate failed because negative fixtures under the checkout
+  discovered ancestor Git/Swarf projects. Test-only discovery isolation now
+  prevents that contamination and restores state afterward. Its regression test
+  creates real ancestor projects and verifies restoration. Production discovery
+  behavior was not changed.
+- The remote-URL unit test failed under ambient URL rewriting. Only that test now
+  isolates Git configuration; production transport configuration is unchanged.
+- Goldfish rejected help on stderr and missing examples in the new release
+  helper. Regression tests now require successful help on stdout. Existing help
+  assertions were updated, and the final gate passed.
+- Vantage found two unlinked contributor-file references; both were corrected.
+
+## Hosted and owner follow-up
+
+Linux/macOS Actions, PyPI publishing, Homebrew updates, the portfolio audit,
+coverage, and mutation testing were not run here. Existing checkout/setup-go
+versions were preserved pending their separate PR approvals.
+
+Live legacy jail migration, maintainer access and metadata, branch protection,
+portfolio license-list inclusion, tap-token access, PyPI trusted publishing,
+and history/secret auditing remain unverified. See the
+[release prerequisite plan](../plans/repository-readiness.md). Supported file
+sizes and retention await the [workload decision](../charter.md#OQ-S1).

@@ -374,8 +374,8 @@ func TestCLIHelpIsSuccessful(t *testing.T) {
 	if code := runCLI([]string{"--help"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("exit code=%d, want 0; stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "-repo") {
-		t.Fatalf("help output omitted CLI flags: %q", stderr.String())
+	if !strings.Contains(stdout.String(), "-repo") {
+		t.Fatalf("help output omitted CLI flags: %q", stdout.String())
 	}
 }
 
@@ -959,8 +959,8 @@ func TestCLIDispatchOnMissingFlagIsParsed(t *testing.T) {
 	if code := runCLI([]string{"--help"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("exit code=%d, want 0", code)
 	}
-	if !strings.Contains(stderr.String(), "-dispatch-on-missing") {
-		t.Fatalf("help output omitted -dispatch-on-missing: %q", stderr.String())
+	if !strings.Contains(stdout.String(), "-dispatch-on-missing") {
+		t.Fatalf("help output omitted -dispatch-on-missing: %q", stdout.String())
 	}
 }
 

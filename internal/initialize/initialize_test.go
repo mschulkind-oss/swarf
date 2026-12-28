@@ -125,8 +125,8 @@ func TestInitWithGitRemote(t *testing.T) {
 
 func TestInitNotInGitRepo(t *testing.T) {
 	tmp := t.TempDir()
-	os.Chdir(tmp)
-	t.Cleanup(func() {})
+	testutil.IsolateGitDiscovery(t, tmp)
+	t.Chdir(tmp)
 	err := initialize.Run(testConfig)
 	if err == nil {
 		t.Fatal("expected error")

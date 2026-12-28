@@ -189,8 +189,8 @@ func TestUnlinkNotSwept(t *testing.T) {
 }
 
 func TestUnlinkNoProject(t *testing.T) {
-	tmp := t.TempDir()
-	os.Chdir(tmp)
+	testutil.IsolateSwarfDiscovery(t)
+	t.Chdir(t.TempDir())
 	err := unlink.Run([]string{"AGENTS.md"}, "")
 	if err == nil {
 		t.Fatal("expected error outside project")

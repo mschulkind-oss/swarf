@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mschulkind-oss/swarf/internal/testutil"
 )
 
 func makeRepo(t *testing.T) string {
@@ -44,6 +46,7 @@ func TestInitAndIsRepo(t *testing.T) {
 
 func TestIsRepoFalse(t *testing.T) {
 	tmp := t.TempDir()
+	testutil.IsolateGitDiscovery(t, tmp)
 	if IsRepo(tmp) {
 		t.Fatal("expected IsRepo false for non-repo")
 	}
@@ -86,6 +89,10 @@ func TestAddAllCommitStatusPorcelain(t *testing.T) {
 }
 
 func TestRemoteURL(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("GIT_CONFIG_COUNT", "0")
+	t.Setenv("GIT_CONFIG_PARAMETERS", "")
 	repo := makeRepo(t)
 	if url := RemoteURL(repo, ""); url != "" {
 		t.Fatalf("expected empty, got %q", url)
@@ -113,6 +120,7 @@ func TestGetRepoRoot(t *testing.T) {
 
 func TestGetRepoRootNone(t *testing.T) {
 	tmp := t.TempDir()
+	testutil.IsolateGitDiscovery(t, tmp)
 	root := GetRepoRoot(tmp)
 	if root != "" {
 		t.Fatalf("expected empty, got %q", root)
@@ -124,7 +132,9 @@ func TestIsInsideWorkTree(t *testing.T) {
 	if !IsInsideWorkTree(repo) {
 		t.Fatal("expected true")
 	}
-	if IsInsideWorkTree(t.TempDir()) {
+	nonrepo := t.TempDir()
+	testutil.IsolateGitDiscovery(t, nonrepo)
+	if IsInsideWorkTree(nonrepo) {
 		t.Fatal("expected false")
 	}
 }

@@ -101,8 +101,8 @@ func TestSweepAlreadyInLinks(t *testing.T) {
 }
 
 func TestSweepNoProject(t *testing.T) {
-	tmp := t.TempDir()
-	os.Chdir(tmp)
+	testutil.IsolateSwarfDiscovery(t)
+	t.Chdir(t.TempDir())
 	err := sweep.Run([]string{"file.md"}, "")
 	if err == nil {
 		t.Fatal("expected error for no project")

@@ -2,22 +2,16 @@
 
 ## Current sequencing
 
-1. Finish repository hygiene and the exact-commit release boundary before the
-   next release. See the [audit and plan](plans/repository-readiness.md).
-2. Keep multi-machine behavior safe on both transports. Both already support
-   cross-machine sync; adding that capability is not future work.
-3. Improve large-file handling in finite steps. Stream and atomically replace
-   mirror copies, with binary preservation and failed-copy tests. This improves
-   the mirror only: pull still buffers whole blobs, every transport retains
-   content in Git history, and `store_dir` does not relocate peer caches.
-4. Before promising large-file support, obtain owner decisions on target sizes,
-   acceptable memory/disk use, and retention. A separate blob store or Git LFS
-   would require a storage design and migration, not a transport switch.
+1. [Observe the release safeguards and finish host prerequisites](plans/repository-readiness.md)
+   before the next release, because local tests cannot establish hosted publishing
+   permissions or successful Linux/macOS execution.
+2. [Preserve two-machine sync safety](qa/repository-readiness.md) before changing
+   storage formats, because conflicts and failed copies must not destroy files.
+3. [Choose the large-file workload](charter.md) before selecting a storage design,
+   because target sizes and retention determine whether Git-backed history is
+   acceptable. Pull/merge memory, peer-cache placement, and provider limits remain
+   part of that design; changing transports alone does not address them.
 
-Large-file acceptance for the mirror step: preserve binary bytes, mode and
-modification time; retain the previous destination if copying fails; add
-uncached two-machine binary regression coverage. Remaining work: bounded-memory
-pull/merge, history-growth policy, peer-cache placement, and provider limits.
 The historical exploration below is retained, including unresolved questions.
 
 

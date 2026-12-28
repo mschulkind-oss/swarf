@@ -33,7 +33,15 @@ func main() { os.Exit(runCLI(os.Args[1:], os.Stdout, os.Stderr)) }
 
 func runCLI(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("release-gate", flag.ContinueOnError)
-	flags.SetOutput(stderr)
+	var parseOutput strings.Builder
+	flags.SetOutput(&parseOutput)
+	flags.Usage = func() {
+		fmt.Fprintln(flags.Output(), "Usage: release-gate --repo OWNER/REPO --sha FULL_SHA [options]")
+		flags.PrintDefaults()
+		fmt.Fprintln(flags.Output(), "\nExamples:")
+		fmt.Fprintln(flags.Output(), "  release-gate --repo owner/repo --sha 0123456789abcdef0123456789abcdef01234567")
+		fmt.Fprintln(flags.Output(), "  release-gate --repo owner/repo --sha 0123456789abcdef0123456789abcdef01234567 --dispatch-on-missing --timeout 30m")
+	}
 	repo := flags.String("repo", "", "GitHub repository in OWNER/REPO form")
 	sha := flags.String("sha", "", "full 40-character commit SHA")
 	timeout := flags.Duration("timeout", defaultTimeout, "total wait deadline (default 1h)")
@@ -41,8 +49,10 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 	dispatchOnMissing := flags.Bool("dispatch-on-missing", false, "dispatch ci.yml on main for --sha when no eligible run exists or the newest push run was cancelled")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
+			fmt.Fprint(stdout, parseOutput.String())
 			return 0
 		}
+		fmt.Fprint(stderr, parseOutput.String())
 		return 2
 	}
 	if flags.NArg() != 0 || !repositoryPattern.MatchString(*repo) || !shaPattern.MatchString(*sha) ||

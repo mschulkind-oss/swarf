@@ -108,6 +108,7 @@ func TestPrintProjectsEmpty(t *testing.T) {
 
 func TestGitLogNonRepo(t *testing.T) {
 	tmp := t.TempDir()
+	testutil.IsolateGitDiscovery(t, tmp)
 	got := gitLog(tmp)
 	if got != "" {
 		t.Fatalf("expected empty, got %q", got)

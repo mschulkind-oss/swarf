@@ -1,7 +1,7 @@
 # Contributing
 
-Install the tools in `mise.toml` with `mise install`, or use the generic
-`yolo-jail.toml` contributor environment. Put machine-specific jail settings in
+Install the tools in [`mise.toml`](mise.toml) with `mise install`, or use the generic
+[`yolo-jail.toml`](yolo-jail.toml) contributor environment. Put machine-specific jail settings in
 `yolo-jail.local.toml`, which is ignored. Git and rclone are needed for transport
 and integration coverage; Python 3 runs the offline release-script tests.
 

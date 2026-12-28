@@ -274,8 +274,8 @@ func TestLinkEmptyLinksDir(t *testing.T) {
 }
 
 func TestLinkNoProject(t *testing.T) {
-	tmp := t.TempDir()
-	os.Chdir(tmp)
+	testutil.IsolateSwarfDiscovery(t)
+	t.Chdir(t.TempDir())
 	_, err := link.Run("", false)
 	if err == nil {
 		t.Fatal("expected error for no project")

@@ -80,6 +80,9 @@ func TestFindHostRoot(t *testing.T) {
 }
 
 func TestFindHostRootNotFound(t *testing.T) {
+	old := SwarfDirName
+	SwarfDirName = ".swarf-test-" + filepath.Base(filepath.Dir(t.TempDir()))
+	t.Cleanup(func() { SwarfDirName = old })
 	tmp := t.TempDir()
 	got := FindHostRoot(tmp)
 	if got != "" {

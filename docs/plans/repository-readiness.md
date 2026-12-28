@@ -1,7 +1,8 @@
 # Repository readiness plan and task record
 
-Status: implemented locally; independent review and hosted workflow observation
-remain required. Evidence: [research](../research/repository-readiness.md) and
+Local implementation, independent review, and the integrated contributor gate
+are complete. Hosted workflow observation and the prerequisites below remain
+required. Evidence: [research](../research/repository-readiness.md) and
 [QA](../qa/repository-readiness.md).
 
 ## Finished implementation units
@@ -20,8 +21,9 @@ remain required. Evidence: [research](../research/repository-readiness.md) and
 ## Owner/host follow-up, before publication
 
 - [ ] Review the foundation's unsettled intent, especially size and retention.
-- [ ] Review this change independently, merge through the normal process, and
-  observe Linux/macOS CI for the exact resulting commit.
+- [ ] Publish through the normal review process and observe Linux/macOS CI for
+  the exact resulting commit. Local independent review does not replace hosted
+  execution.
 - [ ] Migrate the live ignored legacy jail config on the host; keep local machine
   settings in the ignored TOML override and validate before restart.
 - [ ] Confirm PyPI's trusted publisher still names `publish.yml` and the `pypi`

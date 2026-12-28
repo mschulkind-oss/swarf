@@ -42,8 +42,21 @@ independent backup against account loss or mistaken deletion.
 
 ## Unsettled intent
 
-The maintainer still needs to choose supported file sizes, history retention,
-and whether large objects need a separate storage model. Platform support beyond
-the existing Linux/macOS artifacts and the desired recovery guarantees after
-losing local metadata also need explicit confirmation. Do not infer these
-commitments from an implementation detail or a test fixture.
+1. 💬 **OQ-S1: What large-file workload must Swarf support?**
+
+   Mirror copies now stream through temporary files, but pull still buffers
+   whole files and both transports retain contents in Git history. Supporting
+   occasional attachments and frequently changing multi-gigabyte data may need
+   different storage designs. What maximum file size, daily changed-data volume,
+   and history-retention period should the next design support? Must large
+   contents stay outside Git history?
+
+   <!-- vantage: question id=OQ-S1 -->
+
+   **Answer:**
+
+   > Not yet specified. Do not infer limits from a test fixture.
+
+Platform support beyond the existing Linux/macOS artifacts and recovery
+guarantees after losing local metadata remain unconfirmed claims, not
+additional commitments.

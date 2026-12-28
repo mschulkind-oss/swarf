@@ -1,9 +1,30 @@
 package main
 
 import (
+	"bytes"
 	"io"
+	"strings"
 	"testing"
 )
+
+func TestRunCLIHelpUsesStdout(t *testing.T) {
+	for _, arg := range []string{"--help", "-h"} {
+		t.Run(arg, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if got := runCLI([]string{arg}, &stdout, &stderr); got != 0 {
+				t.Fatalf("help returned %d", got)
+			}
+			if stderr.Len() != 0 {
+				t.Fatalf("help wrote diagnostics: %q", stderr.String())
+			}
+			for _, want := range []string{"Usage:", "Examples:", "--repo", "--sha", "--dispatch-on-missing"} {
+				if !strings.Contains(stdout.String(), want) {
+					t.Errorf("help missing %q: %s", want, stdout.String())
+				}
+			}
+		})
+	}
+}
 
 func TestRunCLIRejectsInvalidArgumentsBeforeNetwork(t *testing.T) {
 	for _, args := range [][]string{

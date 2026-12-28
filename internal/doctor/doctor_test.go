@@ -202,6 +202,7 @@ func TestCheckGitignore(t *testing.T) {
 
 func TestCheckGitignoreNotInRepo(t *testing.T) {
 	tmp := t.TempDir()
+	testutil.IsolateGitDiscovery(t, tmp)
 	checks := doctor.CheckGitignore(tmp)
 	if len(checks) != 1 || checks[0].OK {
 		t.Fatal("expected 'not in repo' check failure")
@@ -211,6 +212,7 @@ func TestCheckGitignoreNotInRepo(t *testing.T) {
 func TestCheckStoreNotGitRepo(t *testing.T) {
 	testutil.GitRepo(t)
 	os.MkdirAll(paths.StoreDir, 0o755)
+	testutil.IsolateGitDiscovery(t, paths.StoreDir)
 	c := doctor.CheckStore(nil)
 	if c.OK {
 		t.Fatal("expected failure for non-git store")
