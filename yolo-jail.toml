@@ -1,4 +1,4 @@
 # Generic contributor tools. Machine-specific settings belong in the ignored
-# yolo-jail.local.toml. Python runs the offline release-wiring fixtures.
+# yolo-jail.local.toml. Python validates release dates and versions.
 [install]
 nix = ["go", "go-tools", "just", "git", "rclone", "python3"]

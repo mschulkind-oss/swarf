@@ -14,10 +14,10 @@ GOTMPDIR="$PWD/.scratch" just done
 
 The gate ran vet, staticcheck, tracked Go formatting checks, 78 changelog
 extraction cases, 14 offline release/workflow tests, and race-enabled Go tests.
-Integration tests ran uncached and passed in 161.806 seconds. Unit-test caching
-remained enabled. The status output listed the pending verification repairs;
-those changes were committed after the gate. No broad Git-config overrides were
-needed for this successful run.
+Integration tests ran uncached and passed in 144.862 seconds after the offline
+release fixtures moved to Go. Unit-test caching remained enabled. The final
+status output was empty. No broad Git-config overrides were needed for this
+successful run.
 
 Additional checks passed:
 
@@ -84,12 +84,24 @@ measurements do not establish a GitHub CI median or an external audit pass.
   helper. Regression tests now require successful help on stdout. Existing help
   assertions were updated, and the final gate passed.
 - Vantage found two unlinked contributor-file references; both were corrected.
+- The portfolio stack check flagged the newly introduced Python test suite.
+  All 14 cases were ported to Go, preserving their assertions. The Python
+  baseline and Go translation each passed all 14 cases before deletion of the
+  Python test file. Python still validates release dates and versions in the
+  unchanged release-version script.
 
 ## Hosted and owner follow-up
 
-Linux/macOS Actions, PyPI publishing, Homebrew updates, the portfolio audit,
-coverage, and mutation testing were not run here. Existing checkout/setup-go
-versions were preserved pending their separate PR approvals.
+Linux/macOS Actions, PyPI publishing, Homebrew updates, coverage, and mutation
+testing were not run here. Existing checkout/setup-go versions were preserved
+pending their separate PR approvals.
+
+An independent portfolio audit confirmed the core repository hygiene checks
+pass and measured release readiness at 7/9. The remaining two release checks
+require an owner-approved dated changelog entry and successful version selection
+from it. No version, release date, or historical notes were invented to make
+those checks pass. The Go test translation followed that audit; its stack-check
+result awaits confirmation.
 
 Live legacy jail migration, maintainer access and metadata, branch protection,
 portfolio license-list inclusion, tap-token access, PyPI trusted publishing,

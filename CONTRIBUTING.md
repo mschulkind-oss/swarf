@@ -3,7 +3,9 @@
 Install the tools in [`mise.toml`](mise.toml) with `mise install`, or use the generic
 [`yolo-jail.toml`](yolo-jail.toml) contributor environment. Put machine-specific jail settings in
 `yolo-jail.local.toml`, which is ignored. Git and rclone are needed for transport
-and integration coverage; Python 3 runs the offline release-script tests.
+and integration coverage; Python 3 validates release dates and versions in
+[`release-version.sh`](scripts/release-version.sh). Go tests cover the offline
+release scripts and workflow wiring.
 
 ```sh
 just setup

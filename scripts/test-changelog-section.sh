@@ -1,6 +1,6 @@
 #!/bin/sh
 # Portable extractor fixtures adapted from Apache-2.0 mschulkind-oss/flapboard.
-# Workflow and local entrypoint coverage lives in test_release_workflows.py.
+# Workflow and local entrypoint coverage lives in tools/release-gate/workflows_test.go.
 set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)

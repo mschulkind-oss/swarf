@@ -28,7 +28,6 @@ lint: _scratch
     go vet ./...
     staticcheck ./...
     TMPDIR="$PWD/.scratch" sh scripts/test-changelog-section.sh
-    TMPDIR="$PWD/.scratch" python3 -m unittest discover -s scripts -p 'test_*.py'
 
 # The integration tests build the swarf binary at run time, and Go's test
 # cache cannot see that binary's sources, so a cached pass there could be
