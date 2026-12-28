@@ -63,7 +63,7 @@ case "$cmd" in
     fi
     for entry in "$real"/*; do
       [ -e "$entry" ] || continue
-      name=$(basename "$entry")
+      name=${entry##*/}
       if [ "$dirs_only" = "1" ]; then
         [ -d "$entry" ] && echo "$name/"
       else
@@ -72,7 +72,7 @@ case "$cmd" in
     done | sort
     for entry in "$real"/.*; do
       [ -e "$entry" ] || continue
-      name=$(basename "$entry")
+      name=${entry##*/}
       case "$name" in .|..) continue ;; esac
       if [ "$dirs_only" = "1" ]; then
         [ -d "$entry" ] && echo "$name/"
@@ -115,7 +115,7 @@ case "$cmd" in
       local base_src="$1" base_dst="$2" entry rel tgt
       for entry in "$base_src"/* "$base_src"/.*; do
         [ -e "$entry" ] || continue
-        case "$(basename "$entry")" in .|..) continue ;; esac
+        case "${entry##*/}" in .|..) continue ;; esac
         rel="${entry#"$base_src"/}"
         tgt="$base_dst/$rel"
         if [ -d "$entry" ]; then
@@ -2429,6 +2429,67 @@ func TestMultiMachine_BinaryConflictRoundTrip(t *testing.T) {
 			a.pull()
 			if next := check(a, aBytes, bBytes); next != first {
 				t.Fatalf("repeated pull replaced the conflict: %s -> %s", first, next)
+			}
+		})
+	}
+}
+
+// Keep shell path handling equivalent for hidden names and names with spaces.
+func TestFakeRemoteShimPathNames(t *testing.T) {
+	remote := t.TempDir()
+	root := filepath.Join(remote, "store")
+	files := map[string]string{
+		"visible file.bin":             "visible\x00\xff",
+		".hidden file.bin":             "hidden\x00\x80",
+		"nested dir/deep file.bin":     "nested\x00\xfe",
+		".hidden dir/.nested file.bin": "nested hidden\x00\xfd",
+	}
+	for name, contents := range files {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(contents), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	shim := fakeRemoteShim(t, t.TempDir(), remote)
+	run := func(args ...string) string {
+		t.Helper()
+		out, err := exec.Command(shim, args...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("shim %v: %v\n%s", args, err, out)
+		}
+		return string(out)
+	}
+	listing := run("lsf", "fake:store")
+	entries := strings.Split(strings.TrimSpace(listing), "\n")
+	wantEntries := []string{"nested dir/", "visible file.bin", ".hidden dir/", ".hidden file.bin"}
+	if fmt.Sprint(entries) != fmt.Sprint(wantEntries) {
+		t.Fatalf("unexpected listing: %q", listing)
+	}
+	if got := run("lsf", "--dirs-only", "fake:store"); got != "nested dir/\n.hidden dir/\n" {
+		t.Fatalf("unexpected directory listing: %q", got)
+	}
+	dst := filepath.Join(t.TempDir(), "download")
+	run("sync", "fake:store", dst)
+	for name, want := range files {
+		got, err := os.ReadFile(filepath.Join(dst, name))
+		if err != nil || string(got) != want {
+			t.Fatalf("copy %q: %v, got %q", name, err, got)
+		}
+	}
+	// The recursive conflict walk must recognize directories with spaces,
+	// including hidden directories, rather than silently traversing past them.
+	for _, name := range []string{"nested dir", ".hidden dir"} {
+		t.Run(name, func(t *testing.T) {
+			dst := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dst, name), []byte("blocker"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			out, err := exec.Command(shim, "sync", "fake:store", dst).CombinedOutput()
+			if err == nil || !strings.Contains(string(out), "not a directory") {
+				t.Fatalf("missing path conflict: %v\n%s", err, out)
 			}
 		})
 	}
