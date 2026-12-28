@@ -862,10 +862,26 @@ func copyFileAtomic(path, target string, mode fs.FileMode) error {
 			_ = src.Close()
 		}
 	}()
-	if err := mkdirAllRepair(filepath.Dir(target)); err != nil {
+	parent, _ := filepath.Split(target)
+	if parent == "" {
+		parent = "."
+	}
+	if err := mkdirAllRepair(parent); err != nil {
 		return err
 	}
 	for links := 0; ; links++ {
+		// Resolve the parent before joining: lexical cleaning of alias/..
+		// would discard alias before the filesystem can follow it. Resolve
+		// the final component separately so a dangling file can be created.
+		parent, name := filepath.Split(target)
+		if parent == "" {
+			parent = "."
+		}
+		parent, err = filepath.EvalSymlinks(parent)
+		if err != nil {
+			return err
+		}
+		target = filepath.Join(parent, name)
 		info, err := os.Lstat(target)
 		if os.IsNotExist(err) {
 			break
@@ -886,7 +902,8 @@ func copyFileAtomic(path, target string, mode fs.FileMode) error {
 		if filepath.IsAbs(link) {
 			target = link
 		} else {
-			target = filepath.Join(filepath.Dir(target), link)
+			// Keep link's components intact until EvalSymlinks resolves them.
+			target = parent + string(os.PathSeparator) + link
 		}
 	}
 	// WriteFile preserves an existing file's permissions; only new files
