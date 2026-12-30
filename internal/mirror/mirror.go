@@ -822,6 +822,11 @@ func mkdirAllRepair(dir string) error {
 		if info.IsDir() {
 			continue
 		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			if resolved, serr := os.Stat(cur); serr == nil && resolved.IsDir() {
+				continue
+			}
+		}
 		// Non-dir in the way: remove it and replace with a dir.
 		slog.Info("mirror: replacing non-directory with directory", "path", cur)
 		if err := os.Remove(cur); err != nil {

@@ -73,7 +73,11 @@ func sweepOne(pathStr, hostRoot, linksDir string) (string, bool) {
 		source = resolved
 	}
 
-	rel, err := filepath.Rel(hostRoot, source)
+	resolvedRoot := hostRoot
+	if rr, err := filepath.EvalSymlinks(hostRoot); err == nil {
+		resolvedRoot = rr
+	}
+	rel, err := filepath.Rel(resolvedRoot, source)
 	if err != nil || strings.HasPrefix(rel, "..") {
 		console.Error(fmt.Sprintf("%s is not inside the project root.", pathStr))
 		return "", false

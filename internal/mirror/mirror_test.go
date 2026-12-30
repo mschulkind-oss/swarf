@@ -138,6 +138,31 @@ func TestMirrorReplacesFileWithDirectory(t *testing.T) {
 	assertFile(t, filepath.Join(dst, "conflict", "inner.txt"), "v")
 }
 
+// On macOS, /var is a symlink to /private/var. Walking ancestors in
+// mkdirAllRepair must treat a symlink to an existing directory as a directory
+// instead of trying to remove it.
+func TestMirrorReplacesFileUnderSymlinkedParent(t *testing.T) {
+	src := t.TempDir()
+	realDst := t.TempDir()
+	linkDst := filepath.Join(t.TempDir(), "dst-link")
+	if err := os.Symlink(realDst, linkDst); err != nil {
+		t.Fatal(err)
+	}
+
+	os.MkdirAll(filepath.Join(src, "conflict"), 0o755)
+	os.WriteFile(filepath.Join(src, "conflict", "inner.txt"), []byte("v"), 0o644)
+	os.WriteFile(filepath.Join(realDst, "conflict"), []byte("stale"), 0o644)
+
+	if err := Dir(src, linkDst, nil); err != nil {
+		t.Fatalf("Dir should preserve symlinked parent dir: %v", err)
+	}
+	fi, err := os.Lstat(linkDst)
+	if err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("expected %s to remain a symlink, err=%v", linkDst, err)
+	}
+	assertFile(t, filepath.Join(realDst, "conflict", "inner.txt"), "v")
+}
+
 // Same as above but via TrackedDir (the forward-mirror path).
 func TestTrackedDirReplacesFileWithDirectory(t *testing.T) {
 	src := t.TempDir()

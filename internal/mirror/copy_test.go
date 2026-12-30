@@ -68,6 +68,9 @@ func TestCopyFileDestinationSymlinkComponents(t *testing.T) {
 		for _, direct := range []bool{false, true} {
 			t.Run(fmt.Sprintf("dangling=%t/direct=%t", dangling, direct), func(t *testing.T) {
 				dir := t.TempDir()
+				if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+					dir = resolved
+				}
 				project, external := filepath.Join(dir, "project"), filepath.Join(dir, "external")
 				if err := os.MkdirAll(project, 0755); err != nil {
 					t.Fatal(err)

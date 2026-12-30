@@ -139,3 +139,31 @@ func TestSweepMultiple(t *testing.T) {
 		}
 	}
 }
+
+// On macOS, /var is a symlink to /private/var, so EvalSymlinks(source)
+// resolves the ancestor while hostRoot may still contain the symlink.
+func TestSweepThroughSymlinkedProjectRoot(t *testing.T) {
+	realRepo := testutil.InitializedSwarf(t)
+	linkRepo := filepath.Join(t.TempDir(), "repo-link")
+	if err := os.Symlink(realRepo, linkRepo); err != nil {
+		t.Fatal(err)
+	}
+
+	target := filepath.Join(realRepo, "AGENTS.md")
+	if err := os.WriteFile(target, []byte("# Agents\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := sweep.Run([]string{"AGENTS.md"}, linkRepo); err != nil {
+		t.Fatal(err)
+	}
+
+	fi, err := os.Lstat(target)
+	if err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("expected %s to be replaced with symlink, err=%v", target, err)
+	}
+	dest := filepath.Join(paths.LinksDir(realRepo), "AGENTS.md")
+	if _, err := os.Stat(dest); err != nil {
+		t.Fatalf("expected swept file in swarf/.links/: %v", err)
+	}
+}
