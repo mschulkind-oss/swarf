@@ -66,7 +66,7 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - uses: extractions/setup-just@v2
+      - uses: extractions/setup-just@v4
       - run: go install honnef.co/go/tools/cmd/staticcheck@latest
       - run: just check-ci
 
