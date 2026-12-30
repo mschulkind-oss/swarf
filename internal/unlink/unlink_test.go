@@ -259,3 +259,42 @@ func TestUnlinkRemoveKeepsRegularFile(t *testing.T) {
 		t.Fatal("expected swarf/.links/ copy kept when the path is skipped")
 	}
 }
+
+// On macOS, /var is a symlink to /private/var, so os.Getwd() returns the
+// resolved path while hostRoot may still contain the symlink.
+func TestUnlinkThroughSymlinkedProjectRoot(t *testing.T) {
+	realRepo := testutil.InitializedSwarf(t)
+	linkRepo := filepath.Join(t.TempDir(), "repo-link")
+	if err := os.Symlink(realRepo, linkRepo); err != nil {
+		t.Fatal(err)
+	}
+	content := []byte("# Agents\n")
+	host := filepath.Join(realRepo, "AGENTS.md")
+	if err := os.WriteFile(host, content, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	origDir, _ := os.Getwd()
+	t.Cleanup(func() { os.Chdir(origDir) })
+	if err := os.Chdir(linkRepo); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := sweep.Run([]string{"AGENTS.md"}, linkRepo); err != nil {
+		t.Fatal(err)
+	}
+	if err := unlink.Run([]string{"AGENTS.md"}, linkRepo); err != nil {
+		t.Fatal(err)
+	}
+
+	fi, err := os.Lstat(host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi.Mode()&os.ModeSymlink != 0 {
+		t.Fatal("expected regular file after unlink")
+	}
+	got, err := os.ReadFile(host)
+	if err != nil || string(got) != string(content) {
+		t.Fatalf("content mismatch: got %q, %v", got, err)
+	}
+}

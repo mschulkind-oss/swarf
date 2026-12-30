@@ -117,7 +117,15 @@ func unlinkOne(pathStr, hostRoot, linksDir string, remove bool) (string, bool) {
 		target = filepath.Join(cwd, target)
 	}
 
-	rel, err := filepath.Rel(hostRoot, target)
+	resolvedRoot := hostRoot
+	if rr, err := filepath.EvalSymlinks(hostRoot); err == nil {
+		resolvedRoot = rr
+	}
+	resolvedTarget := target
+	if rp, err := filepath.EvalSymlinks(filepath.Dir(target)); err == nil {
+		resolvedTarget = filepath.Join(rp, filepath.Base(target))
+	}
+	rel, err := filepath.Rel(resolvedRoot, resolvedTarget)
 	if err != nil || strings.HasPrefix(rel, "..") {
 		console.Error(fmt.Sprintf("%s is not inside the project root.", pathStr))
 		return "", false
