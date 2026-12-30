@@ -47,7 +47,7 @@ build: _scratch
 install:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -n "${YOLO_VERSION:-}" ]; then
+    if [ -n "${YOLO_VERSION:-}" ] || [ -n "${YOLO_JAIL:-}" ] || [ -f /run/.containerenv ]; then
         echo "just install is host-only; use just build in the jail." >&2
         exit 1
     fi
@@ -58,8 +58,14 @@ install:
     cp dist/swarf "$HOME/.local/bin/swarf"
 
 deploy: install
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -n "${YOLO_VERSION:-}" ] || [ -n "${YOLO_JAIL:-}" ] || [ -f /run/.containerenv ]; then
+        echo "just deploy is host-only; use just build in the jail." >&2
+        exit 1
+    fi
     ~/.local/bin/swarf daemon install
-    @echo "swarf deployed. Verify: swarf --version"
+    echo "swarf deployed. Verify: swarf --version"
 
 coverage: _scratch
     go test -race -count=1 -coverprofile=coverage.out ./...

@@ -4,7 +4,7 @@ Docs: [charter](docs/charter.md), [operating principles](docs/operating-principl
 
 Go CLI. `just setup` downloads modules; `just build` writes `dist/swarf`.
 `just check` formats, lints, and runs race-enabled tests. `just done` runs the
-non-mutating CI gate and reports Git status. See [contributor setup](CONTRIBUTING.md).
+non-mutating CI gate and reports Git status.
 
 Integration tests compile the CLI at runtime and must run uncached. Never clear
 shared Go caches to diagnose a failure. `install` and `deploy` are host-only.

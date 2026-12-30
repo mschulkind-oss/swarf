@@ -1,7 +1,7 @@
 [tools]
 go = "1.26.1"
-just = "latest"
+just = "1.58.0"
 python = "3.13"
-rclone = "latest"
-uv = "latest"
-"go:honnef.co/go/tools/cmd/staticcheck" = "latest"
+rclone = "1.76.1"
+uv = "0.12.19"
+"go:honnef.co/go/tools/cmd/staticcheck" = "2026.1"

@@ -55,7 +55,7 @@ something meant to be browsed.
 
 ```bash
 # macOS / Linux (recommended)
-brew tap mschulkind-oss/tap && brew install swarf
+brew install mschulkind-oss/tap/swarf
 
 # Via PyPI (persistent install to ~/.local/bin/)
 pipx install swarf        # or: uv tool install swarf
@@ -382,6 +382,7 @@ Apache 2.0
 
 ## Development
 
-See [contributing](CONTRIBUTING.md) for tool setup and quality gates, the
-[charter](docs/charter.md) for boundaries, and the [roadmap](docs/roadmap.md)
-for planned work. Release notes live in [CHANGELOG.md](CHANGELOG.md).
+Install tools from [mise.toml](mise.toml) and run `just setup`, `just check`,
+and `just done` (see [Justfile](Justfile)). See the [charter](docs/charter.md)
+for boundaries, the [roadmap](docs/roadmap.md) for planned work, and
+[CHANGELOG.md](CHANGELOG.md) for release notes.
