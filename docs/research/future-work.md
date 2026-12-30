@@ -50,12 +50,16 @@ are recorded in [QA](../qa/repository-readiness.md#mirror-safety-and-remaining-l
 Moving the central store is also supported through
 [the store location setting](../CONFIGURATION.md#store_dir).
 
-Further storage work waits on the [workload decision](../charter.md#OQ-S1).
-Candidates include streaming pull/merge, configurable peer-cache placement,
-provider-specific size limits, and a history-retention policy. A separate
-content store or [Git Large File Storage](https://git-lfs.com/), which keeps
-large contents outside ordinary Git objects, would need its own design and
-migration. Neither has been selected.
+The [workload decision](../charter.md#OQ-S1) is settled: target large PDFs,
+rendered images, assets, and reference materials (~1 GB or more per file, not
+VM images or terabyte-scale), retain live files indefinitely with configurable
+cleanup for deleted files, and keep large file bytes outside Git history. Do not
+build a custom file-sync engine or reinvent Syncthing — large-file support
+must not overshadow the rest of Swarf. Evaluate lightweight integration with an
+existing tool (such as Syncthing, an external rclone blob area, or
+[Git Large File Storage](https://git-lfs.com/)) alongside streaming pull/merge,
+configurable peer-cache placement, and provider-specific size limits. No
+integration approach or migration has been selected yet.
 
 Repacking is distinct from limiting history: retained large-file versions still
 occupy storage. Any retirement of an old store must first identify the active

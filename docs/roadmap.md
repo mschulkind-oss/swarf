@@ -19,11 +19,11 @@ tracked separately and does not authorize product changes or data deletion.
    rclone self-recovery, safe peer retirement, and conflict assistance without
    weakening existing protections.
 
-3. [Define the supported large-file workload](charter.md#OQ-S1) before choosing a
-   storage design, because file sizes and retention determine whether Git-backed
-   history is acceptable. Further memory, cache, and history work belongs to the
-   [storage investigation](research/future-work.md#larger-files-and-store-maintenance),
-   not an assumed switch of transport.
+3. [Evaluate lightweight external-tool integration for large files](research/future-work.md#larger-files-and-store-maintenance)
+   following the settled [workload decision](charter.md#OQ-S1), keeping large
+   PDFs, renders, and assets (~1 GB+, outside Git history, indefinite live
+   retention with configurable deleted-file cleanup) synced without reinventing
+   a file-sync engine like Syncthing.
 
 4. [Investigate verification performance](research/future-work.md#verification-performance)
    before weakening test budgets, because the latest local gate timed out under

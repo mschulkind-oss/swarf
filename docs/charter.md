@@ -42,7 +42,7 @@ independent backup against account loss or mistaken deletion.
 
 ## Unsettled intent
 
-1. 💬 **OQ-S1: What large-file workload must Swarf support?**
+1. ✅ **OQ-S1: What large-file workload must Swarf support?**
 
    Mirror copies now stream through temporary files, but pull still buffers
    whole files and both transports retain contents in Git history. Supporting
@@ -53,9 +53,18 @@ independent backup against account loss or mistaken deletion.
 
    <!-- vantage: question id=OQ-S1 -->
 
-   **Answer:**
+   **Answer (decided December 30, 2026):**
 
-   > Not yet specified. Do not infer limits from a test fixture.
+   > - **File types and size:** Large PDFs, rendered images, assets, and
+   >   reference materials — roughly 1 GB or potentially more per file, not
+   >   terabyte-scale or VM images.
+   > - **Retention:** Keep live files indefinitely; deleted files may be
+   >   cleared via a configurable cleanup/retention policy.
+   > - **Storage boundary:** Large file bytes should stay outside Git history.
+   > - **Complexity constraint:** Do not reinvent a general-purpose file-sync
+   >   engine (such as Syncthing) or let large-file sync become more complex
+   >   than the rest of Swarf. Prefer integrating an existing tool rather than
+   >   building custom large-file sync machinery.
 
 Platform support beyond the existing Linux/macOS artifacts and recovery
 guarantees after losing local metadata remain unconfirmed claims, not
